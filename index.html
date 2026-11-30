@@ -157,6 +157,7 @@
     .tab .more { font-size: 14px; line-height: 1.5; color: rgba(233,238,232,.5); padding-top: 6px; }
     .tab .tp { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--sage); transform-origin: 0 50%; transform: scaleX(0); }
     .tab:focus-visible { outline: 2px solid var(--sky); outline-offset: 4px; border-radius: 4px; }
+    .tour-desc { display: none; }
     .tour-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 16px; }
     .tcount { font-family: var(--mono); font-size: 12px; letter-spacing: .08em; color: rgba(233,238,232,.5); }
     .tcount b { font-weight: 500; color: var(--sage); }
@@ -558,7 +559,21 @@
     }
     @media (max-width: 1023px) {
       .hero-grid, .mf-top, .mf-tour, .eq-grid, .sp-grid, .ct-grid, .dv-grid, .dv-head, .areas-head, .tray-grid { grid-template-columns: minmax(0, 1fr); }
-      .mf-win-b { order: -1; position: sticky; top: 76px; z-index: 2; }
+      /* Recorrido en móvil y tablet: chips arriba (todos visibles), la app debajo y la descripción del paso activo */
+      .mf-tour { gap: 18px; }
+      .tabs { order: 1; flex-direction: row; flex-wrap: wrap; gap: 8px; border-top: 0; }
+      .tab { display: inline-flex; align-items: center; gap: 8px; padding: 9px 14px 9px 12px; border: 1px solid var(--line-dk); border-radius: 999px; }
+      .tab .n { padding-top: 0; font-size: 11px; }
+      .tab .tt { font-size: 14.5px; color: rgba(233,238,232,.75); }
+      .tab .td, .tab .tp { display: none; }
+      .tab[aria-selected="true"] { background: var(--sage); border-color: var(--sage); }
+      .tab[aria-selected="true"] .tt, .tab[aria-selected="true"] .n { color: var(--night); }
+      .mf-win-b { order: 2; }
+      .tour-desc { order: 3; display: block; position: relative; padding-bottom: 16px; background: linear-gradient(var(--line-dk), var(--line-dk)) 0 100% / 100% 2px no-repeat; }
+      .tour-desc .d { font-size: 16px; line-height: 1.5; color: var(--on-dk); }
+      .tour-desc .more { font-size: 14.5px; line-height: 1.5; color: rgba(233,238,232,.55); margin-top: 6px; }
+      .tour-desc .tp { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--sage); transform-origin: 0 50%; transform: scaleX(0); }
+      .tour-foot { order: 4; margin-top: 0; }
       .eq-side { position: static; }
       .footer-grid { grid-template-columns: 1fr 1fr; }
       .footer-brand { grid-column: 1 / -1; }
@@ -592,8 +607,8 @@
       .diag-disc { width: 62%; margin: 0 auto; }
       .cta-form { grid-template-columns: 1fr; }
       .footer-grid { grid-template-columns: 1fr 1fr; }
-      .footer-brand { grid-column: 1 / -1; }
-      .area h3 { font-size: clamp(34px, 11vw, 56px); overflow-wrap: anywhere; }
+      .footer-brand, .footer-grid > div:last-child { grid-column: 1 / -1; }
+      .area h3 { font-size: clamp(27px, 8.6vw, 40px); }
       .ct-h { font-size: clamp(44px, 13vw, 64px); }
     }
     @media (max-width: 360px) {
@@ -862,6 +877,7 @@
                 <button class="tab" type="button" role="tab" data-mode="langs" aria-selected="false" aria-controls="mfWin" tabindex="-1"><span class="n">05</span><span class="tt">13 idiomas</span><span class="td"><span><span class="d">Interfaz y reportes disponibles en 13 idiomas para atender a cualquier paciente.</span><span class="more">Si el paciente habla otro idioma, el médico trabaja en el suyo y el informe puede salir en el del paciente.</span></span></span><i class="tp"></i></button>
                 <button class="tab" type="button" role="tab" data-mode="priv" aria-selected="false" aria-controls="mfWin" tabindex="-1"><span class="n">06</span><span class="tt">Privacidad por diseño</span><span class="td"><span><span class="d">Datos cifrados y almacenamiento local. Funciona sin depender de internet.</span><span class="more">Si se corta la red, el estudio sigue. La información del paciente no se envía a un servicio de terceros para poder usarla.</span></span></span><i class="tp"></i></button>
               </div>
+              <div class="tour-desc" id="tourDesc"><p class="d"></p><p class="more"></p><i class="tp"></i></div>
               <div class="tour-foot mx"><span class="tcount"><b id="tNum">01</b> / 06</span><button class="skip" type="button" id="skipTour">Saltar recorrido <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
             </div>
           </div>
@@ -1471,11 +1487,14 @@
     let cur = 0, elapsed = 0, lastT = 0, tourOn = false, hoverTabs = false, tourRAF = 0;
     const vis = { stage: false, b: false };
     const tgt = () => sceneOn ? mock : mockB;
-    const tNum = document.getElementById('tNum');
+    const tNum = document.getElementById('tNum'), tDesc = document.getElementById('tourDesc'), tDescBar = tDesc.querySelector('.tp');
+    let descShown = -1;
     function paintTabs() {
       tabs.forEach((t, k) => { const on = k === cur; t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1;
         t.querySelector('.tp').style.transform = `scaleX(${on ? (elapsed / DUR).toFixed(4) : 0})`; });
       tNum.textContent = String(cur + 1).padStart(2, '0');
+      if (descShown !== cur) { descShown = cur; const t = tabs[cur]; tDesc.querySelector('.d').textContent = t.querySelector('.d').textContent; tDesc.querySelector('.more').textContent = t.querySelector('.more').textContent; }
+      tDescBar.style.transform = `scaleX(${(elapsed / DUR).toFixed(4)})`;
     }
     function select(i) { cur = (i + tabs.length) % tabs.length; elapsed = 0; paintTabs(); if (tourOn) tgt().setMode(MODES[cur]); }
     // En la escena, elegir un paso = desplazarse hasta su centro; fuera de ella, cambiar de pestaña
